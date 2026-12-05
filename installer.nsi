@@ -1,4 +1,4 @@
-; Persian Calendar & Desktop Widget Studio - NSIS Installer Script
+﻿; Persian Calendar & Desktop Widget Studio - NSIS Installer Script
 Unicode True
 
 !include "MUI2.nsh"
@@ -47,7 +47,6 @@ VIAddVersionKey "LegalCopyright" "© 2026 ${PUBLISHER}"
 !insertmacro MUI_UNPAGE_INSTFILES
 
 !insertmacro MUI_LANGUAGE "Farsi"
-!insertmacro MUI_LANGUAGE "English"
 
 Function .onInit
   ${IfNot} ${RunningX64}
