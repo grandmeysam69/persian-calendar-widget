@@ -1,0 +1,20 @@
+# Python / virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# PyInstaller build & packaged binaries (upload dist zip to GitHub Releases instead)
+build/
+dist/
+*.spec.bak
+
+# Local runtime / test / scratch artifacts
+_anim_appdata/
+_designs/
+FOR_REVIEW.md
+*.tmp
+*.log
+*.zip
