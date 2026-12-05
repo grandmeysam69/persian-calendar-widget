@@ -8,7 +8,11 @@
 [![Version](https://img.shields.io/badge/Version-v1.0-10B981?style=for-the-badge)](https://github.com/grandmeysam69/persian-calendar-widget/releases)
 [![Python](https://img.shields.io/badge/Python-3.12%20%2B%20PySide6-0EA5E9?style=for-the-badge)](https://www.python.org/)
 
-### [دانلود فایل نصاب ویندوز (PersianCalendar-Setup-v1.0-win64.exe)](https://github.com/grandmeysam69/persian-calendar-widget/releases/latest)
+### [دانلود فایل نصاب ویندوز (PersianCalendar-Setup-v1.0-win64.exe)](https://github.com/grandmeysam69/persian-calendar-widget/releases/latest)  |  [وب‌سایت معرفی پروژه (GitHub Pages)](https://grandmeysam69.github.io/persian-calendar-widget/)
+
+<p align="center">
+  <img src="docs/commercial/promo_hero.png" alt="نمای کلی تقویم فارسی و استودیوی ویجت دسکتاپ" width="880">
+</p>
 
 </div>
 
@@ -27,27 +31,36 @@
 
 ---
 
-## گالری تصاویر برنامه
+## گالری تجاری و تصاویر برنامه
 
-### تقویم، یادآورها و استودیوی طراحی ویجت
+<p align="center">
+  <img src="docs/commercial/promo_desktop_widgets.png" alt="ویجت‌های شفاف روی دسکتاپ ویندوز" width="860">
+</p>
+
+<p align="center">
+  <img src="docs/commercial/promo_themes_showcase.png" alt="۱۲ تم گرافیکی برنامه تقویم فارسی" width="860">
+</p>
+
+<p align="center">
+  <img src="docs/commercial/promo_prayer_world.png" alt="اوقات شرعی با زنگوله اذان و ساعت جهانی" width="860">
+</p>
+
+<p align="center">
+  <img src="docs/commercial/promo_weather_market.png" alt="تقویم یادآورها و آب‌وهوا و تابلو بازار زنده" width="860">
+</p>
+
+### تصاویر تمام‌صفحهٔ تب‌های برنامه
 | تقویم و کشوی یادآورها | استودیوی ویجت دسکتاپ |
 |:---:|:---:|
 | ![تقویم و یادآورها](docs/screenshots/tab_calendar.png) | ![استودیوی ویجت](docs/screenshots/tab_studio.png) |
 
-### اوقات شرعی و ساعت جهانی
 | اوقات شرعی و زنگولهٔ اذان | ساعت جهانی و نقشهٔ شب و روز |
 |:---:|:---:|
 | ![اوقات شرعی](docs/screenshots/tab_prayers.png) | ![ساعت جهانی](docs/screenshots/tab_worldclock.png) |
 
-### آب‌وهوا، بازار زنده و گالری تم‌ها
 | آب‌وهوا و بازار ارز/رمزارز | گالری تم‌های گرافیکی |
 |:---:|:---:|
 | ![آب‌وهوا و بازار](docs/screenshots/tab_weather_market.png) | ![گالری تم](docs/screenshots/tab_themes.png) |
-
-### بخش درباره و ارتباط با سازنده
-<p align="center">
-  <img src="docs/screenshots/tab_about.png" alt="درباره برنامه" width="760">
-</p>
 
 ---
 

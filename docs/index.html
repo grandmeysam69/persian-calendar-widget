@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="تقویم فارسی و استودیوی ویجت شفاف دسکتاپ برای ویندوز ۱۰ و ۱۱ — اوقات شرعی، یادآور، ساعت جهانی، آب‌وهوا و بازار زنده با ۱۲ تم گرافیکی">
+  <title>تقویم فارسی و ویجت دسکتاپ | Persian Calendar Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #070c1b;
+      --bg-elev: #101933;
+      --card: rgba(18, 28, 56, 0.78);
+      --card-border: rgba(96, 165, 250, 0.24);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-deep: #2563eb;
+      --emerald: #34d399;
+      --rose: #fb7185;
+      --amber: #fbbf24;
+      --shadow: 0 24px 60px rgba(2, 6, 23, 0.55);
+    }
+
+    html[data-theme="light"] {
+      --bg: #f4f7fd;
+      --bg-elev: #ffffff;
+      --card: rgba(255, 255, 255, 0.9);
+      --card-border: rgba(37, 99, 235, 0.16);
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --accent-deep: #1d4ed8;
+      --emerald: #059669;
+      --rose: #e11d48;
+      --amber: #d97706;
+      --shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif;
+      background:
+        radial-gradient(65rem 42rem at 85% -8%, rgba(37, 99, 235, 0.24), transparent 60%),
+        radial-gradient(50rem 36rem at 10% 18%, rgba(16, 185, 129, 0.14), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.75;
+      overflow-x: hidden;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: min(1180px, calc(100% - 2rem));
+      margin-inline: auto;
+    }
+
+    /* Sticky Top Navbar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(16px);
+      background: color-mix(in srgb, var(--bg) 78%, transparent);
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.85rem 0;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      font-weight: 800;
+      font-size: 1.05rem;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      color: #fff;
+      font-weight: 900;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .nav-links a:hover {
+      color: var(--accent);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      border-radius: 12px;
+      padding: 0.62rem 1.2rem;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb, #0284c7);
+      color: #ffffff;
+      box-shadow: 0 12px 28px rgba(37, 99, 235, 0.36);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+    }
+
+    .btn-ghost {
+      background: var(--card);
+      border-color: var(--card-border);
+      color: var(--text);
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--accent);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 3.4rem 0 2.2rem;
+      text-align: center;
+    }
+
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.35rem 0.95rem;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--accent);
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+
+    .hero h1 {
+      margin: 1rem auto 0.85rem;
+      font-size: clamp(1.9rem, 4.2vw, 3.1rem);
+      font-weight: 900;
+      line-height: 1.25;
+      max-width: 19ch;
+    }
+
+    .hero h1 span {
+      background: linear-gradient(95deg, #38bdf8, #34d399, #818cf8);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero p {
+      margin: 0 auto 1.65rem;
+      color: var(--muted);
+      font-size: clamp(0.98rem, 1.8vw, 1.15rem);
+      max-width: 64ch;
+    }
+
+    .hero-cta {
+      display: flex;
+      justify-content: center;
+      gap: 0.85rem;
+      flex-wrap: wrap;
+      margin-bottom: 2.3rem;
+    }
+
+    .btn-lg {
+      padding: 0.85rem 1.65rem;
+      font-size: 1rem;
+      border-radius: 14px;
+    }
+
+    .hero-frame {
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid var(--card-border);
+      box-shadow: var(--shadow);
+      background: var(--bg-elev);
+      cursor: zoom-in;
+      transition: transform 0.3s ease;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .hero-frame:hover {
+        transform: translateY(-4px);
+      }
+    }
+
+    .hero-frame img,
+    .showcase-media img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* Section Headings */
+    section {
+      padding: 3.4rem 0 1.4rem;
+    }
+
+    .sec-head {
+      text-align: center;
+      margin-bottom: 2.1rem;
+    }
+
+    .sec-head h2 {
+      margin: 0 0 0.45rem;
+      font-size: clamp(1.45rem, 3vw, 2.1rem);
+      font-weight: 800;
+    }
+
+    .sec-head p {
+      margin: 0 auto;
+      color: var(--muted);
+      max-width: 58ch;
+      font-size: 0.98rem;
+    }
+
+    /* Bento Features */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1.15rem;
+    }
+
+    .feat-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 1.35rem 1.4rem;
+      box-shadow: 0 10px 26px rgba(2, 6, 23, 0.14);
+      transition: transform 0.25s ease, border-color 0.25s ease;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .feat-card:hover {
+        transform: translateY(-3px);
+        border-color: var(--accent);
+      }
+    }
+
+    .feat-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 0.85rem;
+      font-size: 1.25rem;
+      font-weight: 800;
+    }
+
+    .feat-card h3 {
+      margin: 0 0 0.35rem;
+      font-size: 1.08rem;
+      font-weight: 800;
+    }
+
+    .feat-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    /* Commercial Showcase Sections */
+    .showcase-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2.2rem;
+    }
+
+    .showcase-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 22px;
+      padding: 1.4rem;
+      box-shadow: var(--shadow);
+    }
+
+    .showcase-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+      padding-inline: 0.35rem;
+    }
+
+    .showcase-meta h3 {
+      margin: 0;
+      font-size: 1.22rem;
+      font-weight: 800;
+    }
+
+    .showcase-meta p {
+      margin: 0.25rem 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.28rem 0.78rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      border: 1px solid var(--card-border);
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
+      color: var(--accent);
+    }
+
+    .showcase-media {
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: zoom-in;
+    }
+
+    /* Theme Mood Interactive Strip */
+    .theme-strip {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      margin-top: 1.3rem;
+    }
+
+    .theme-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.45rem 0.9rem;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      font-family: inherit;
+      color: var(--text);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .theme-chip:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+
+    .swatch-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+    }
+
+    /* Download & Requirements Card */
+    .download-box {
+      margin-top: 1.5rem;
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.18), rgba(16, 185, 129, 0.14));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 24px;
+      padding: 2.3rem 1.8rem;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+
+    .download-box h2 {
+      margin: 0 0 0.5rem;
+      font-size: clamp(1.5rem, 3vw, 2.2rem);
+      font-weight: 900;
+    }
+
+    .download-box p {
+      margin: 0 auto 1.4rem;
+      color: var(--muted);
+      max-width: 58ch;
+    }
+
+    .spec-pills {
+      display: flex;
+      justify-content: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-top: 1.25rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .spec-pills span {
+      padding: 0.3rem 0.8rem;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+    }
+
+    footer {
+      margin-top: 3.5rem;
+      padding: 1.8rem 0 2.6rem;
+      border-top: 1px solid var(--card-border);
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .footer-links {
+      display: flex;
+      justify-content: center;
+      gap: 1.3rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.65rem;
+    }
+
+    .footer-links a:hover {
+      color: var(--accent);
+    }
+
+    /* Native Lightbox Dialog */
+    dialog#lightbox {
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 0.75rem;
+      background: var(--bg-elev);
+      color: var(--text);
+      max-width: min(94vw, 1320px);
+      max-height: 92vh;
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.75);
+      opacity: 0;
+      transform: scale(0.96);
+      transition: opacity 0.22s ease-out, transform 0.22s ease-out, display, overlay;
+      transition-duration: 0.22s;
+      transition-behavior: allow-discrete;
+    }
+
+    dialog#lightbox[open] {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    @starting-style {
+      dialog#lightbox[open] {
+        opacity: 0;
+        transform: scale(0.96);
+      }
+    }
+
+    dialog#lightbox::backdrop {
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(6px);
+    }
+
+    .lb-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.25rem 0.4rem 0.65rem;
+    }
+
+    .lb-title {
+      font-weight: 700;
+      font-size: 0.96rem;
+    }
+
+    .lb-close {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .lb-close:hover {
+      background: #ef4444;
+      border-color: #ef4444;
+      color: #fff;
+    }
+
+    dialog#lightbox img {
+      display: block;
+      max-width: 100%;
+      max-height: 78vh;
+      width: auto;
+      height: auto;
+      border-radius: 12px;
+      margin-inline: auto;
+    }
+
+    @media (max-width: 680px) {
+      .nav-links {
+        display: none;
+      }
+      .showcase-card {
+        padding: 0.9rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#">
+        <span class="brand-mark">۱۴</span>
+        <span>تقویم فارسی دسکتاپ</span>
+      </a>
+      <nav class="nav-links" aria-label="بخش‌های صفحه">
+        <a href="#features">امکانات</a>
+        <a href="#showcase">گالری تبلیغاتی</a>
+        <a href="#themes">تم‌ها</a>
+        <a href="#download">دانلود</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="themeToggle" class="btn btn-ghost" type="button" aria-label="تغییر تم صفحه">تم روشن</button>
+        <a class="btn btn-primary" href="https://github.com/grandmeysam69/persian-calendar-widget/releases/latest">دانلود نسخهٔ ۱.۰</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-pill">نسخهٔ ۱.۰  ·  ویندوز ۱۰ و ۱۱ (۶۴ بیتی)  ·  رایگان و متن‌باز</div>
+      <h1>تقویم فارسی و <span>استودیوی ویجت شفاف</span> برای دسکتاپ ویندوز</h1>
+      <p>
+        تقویم هجری شمسی، قمری و میلادی با طراحی ماژولار روی دسکتاپ؛ همراه با استودیوی Drag &amp; Drop،
+        اوقات شرعی و زنگولهٔ اذان، ساعت جهانی زنده و تابلو قیمت ارز، طلا و رمزارز با ۱۲ تم گرافیکی.
+      </p>
+      <div class="hero-cta">
+        <a class="btn btn-primary btn-lg" href="https://github.com/grandmeysam69/persian-calendar-widget/releases/latest">
+          دانلود مستقیم نصاب ویندوز (v1.0)
+        </a>
+        <a class="btn btn-ghost btn-lg" href="https://github.com/grandmeysam69/persian-calendar-widget" target="_blank" rel="noopener">
+          مشاهدهٔ سورس در گیت‌هاب
+        </a>
+      </div>
+
+      <div class="hero-frame" data-lightbox-src="commercial/promo_hero.png" data-lightbox-title="نمای کلی استودیو و ویجت‌های شفاف دسکتاپ">
+        <img
+          src="commercial/promo_hero.png"
+          alt="نمای کلی برنامه تقویم فارسی و استودیوی ویجت دسکتاپ در تم‌های شفق کیهانی و یاقوت سرد"
+          fetchpriority="high"
+          width="1600"
+          height="960">
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="sec-head">
+        <h2>یک مجموعهٔ کامل و سبک کنار دست شما</h2>
+        <p>چه طرفدار ویجت‌های شفاف دسکتاپ باشید و چه حالت بی‌صدا در System Tray، همه‌چیز در یک ابزار یکپارچه آماده است.</p>
+      </div>
+      <div class="features-grid">
+        <article class="feat-card">
+          <div class="feat-icon" style="background:rgba(56,189,248,.16);color:#38bdf8;">✦</div>
+          <h3>ویجت‌های شفاف و کلیک‌گذر</h3>
+          <p>روی لایهٔ دسکتاپ (پشت تمام پنجره‌ها) بدون کادر اضافی قرار می‌گیرند و هیچ کلیکی را سد نمی‌کنند.</p>
+        </article>
+        <article class="feat-card">
+          <div class="feat-icon" style="background:rgba(16,185,129,.16);color:#34d399;">❖</div>
+          <h3>استودیوی طراحی با ۱۵ هالهٔ نوری</h3>
+          <p>بوم تعاملی با چرخش آزاد، تراز خودکار، Undo/Redo و قابلیت ساخت چندین ویجت مجزا با رنگ و شفافیت دلخواه.</p>
+        </article>
+        <article class="feat-card">
+          <div class="feat-icon" style="background:rgba(244,63,94,.16);color:#fb7185;">🗓</div>
+          <h3>تقویم دقیق + آرشیو یادآورها</h3>
+          <p>مناسبت‌های رسمی ایران و جهان همراه با کش آفلاین، ثبت یادآور و بازیابی موارد انجام‌شده یا حذف‌شده از آرشیو.</p>
+        </article>
+        <article class="feat-card">
+          <div class="feat-icon" style="background:rgba(245,158,11,.16);color:#fbbf24;">🕌</div>
+          <h3>اوقات شرعی و زنگولهٔ اذان</h3>
+          <p>پشتیبانی از ۲۳۹+ شهر با محاسبهٔ آفلاین پشتیبان، هشدار صوتی قبل/در لحظهٔ اذان و ویجت تک‌کلیکی نماز.</p>
+        </article>
+        <article class="feat-card">
+          <div class="feat-icon" style="background:rgba(167,139,250,.16);color:#a78bfa;">🌐</div>
+          <h3>نقشهٔ زندهٔ ساعت جهانی</h3>
+          <p>نمایش مرز روز و شب کرهٔ زمین، ساعت‌های آنالوگ شهرهای مهم جهان و اسلایدر مقایسهٔ اختلاف ساعت.</p>
+        </article>
+        <article class="feat-card">
+          <div class="feat-icon" style="background:rgba(20,184,166,.16);color:#2dd4bf;">📈</div>
+          <h3>آب‌وهوا و تابلو بازار لحظه‌ای</h3>
+          <p>پیش‌بینی ۳ روزهٔ هوا، دلار آزاد، سکه، طلا، بیت‌کوین، اتریوم و کالاهای جهانی به تومان و دلار با بازهٔ دلخواه.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="showcase">
+      <div class="sec-head">
+        <h2>نمایش تجاری امکانات و تم‌ها</h2>
+        <p>روی هر تصویر کلیک کنید تا در نمای بزرگ و شفاف بررسی کنید.</p>
+      </div>
+
+      <div class="showcase-list">
+        <article class="showcase-card">
+          <div class="showcase-meta">
+            <div>
+              <h3>ویجت‌های زنده مستقیم روی تصویر پس‌زمینهٔ ویندوز</h3>
+              <p>نمایش هم‌زمان آب‌وهوا، نرخ رمزارزها، اوقات شرعی و تاریخ شمسی با هاله‌های محو و چشم‌نواز.</p>
+            </div>
+            <span class="tag">Click-Through Desktop Layer</span>
+          </div>
+          <div class="showcase-media" data-lightbox-src="commercial/promo_desktop_widgets.png" data-lightbox-title="ویجت‌های شفاف دسکتاپ روی پس‌زمینه ویندوز">
+            <img src="commercial/promo_desktop_widgets.png" alt="نمایش ویجت‌های شفاف آب‌وهوا، رمزارز، اذان و تاریخ روی دسکتاپ ویندوز" loading="lazy" width="1600" height="960">
+          </div>
+        </article>
+
+        <article class="showcase-card" id="themes">
+          <div class="showcase-meta">
+            <div>
+              <h3>۱۲ تم گرافیکی زنده — هماهنگ با نور و سلیقهٔ شما</h3>
+              <p>تغییر تم بدون ری‌استارت روی کل پنجره‌ها: یاقوت سرد، شفق کیهانی، فیروزه نیشابور، لاجورد و طلا، رز کوارتز و بیشتر.</p>
+            </div>
+            <span class="tag">12 Built-in Studio Themes</span>
+          </div>
+          <div class="showcase-media" data-lightbox-src="commercial/promo_themes_showcase.png" data-lightbox-title="مقایسهٔ تم‌های گرافیکی برنامه تقویم فارسی">
+            <img src="commercial/promo_themes_showcase.png" alt="نمایش چهار تم گرافیکی رز کوارتز، لاجورد و طلا، یاقوت سرد و فیروزه نیشابور در کنار هم" loading="lazy" width="1600" height="960">
+          </div>
+          <div class="theme-strip" aria-label="تم‌های رنگی برنامه">
+            <span class="theme-chip"><i class="swatch-dot" style="background:#2563eb"></i>یاقوت سرد</span>
+            <span class="theme-chip"><i class="swatch-dot" style="background:#38bdf8"></i>شفق کیهانی</span>
+            <span class="theme-chip"><i class="swatch-dot" style="background:#14b8a6"></i>فیروزه نیشابور</span>
+            <span class="theme-chip"><i class="swatch-dot" style="background:#eab308"></i>لاجورد و طلا</span>
+            <span class="theme-chip"><i class="swatch-dot" style="background:#e11d48"></i>رز کوارتز</span>
+            <span class="theme-chip"><i class="swatch-dot" style="background:#a855f7"></i>آمیتیست و نقره</span>
+            <span class="theme-chip"><i class="swatch-dot" style="background:#10b981"></i>زمردی تیره و روشن</span>
+          </div>
+        </article>
+
+        <article class="showcase-card">
+          <div class="showcase-meta">
+            <div>
+              <h3>اوقات شرعی هوشمند + نقشهٔ ساعت جهانی</h3>
+              <p>زنگولهٔ یادآور قبل از اذان به افق ۲۳۹+ شهر در کنار نقشهٔ سایهٔ شب و روز و ساعت آنالوگ.</p>
+            </div>
+            <span class="tag">تم‌های زمرد تیره و لاجورد طلا</span>
+          </div>
+          <div class="showcase-media" data-lightbox-src="commercial/promo_prayer_world.png" data-lightbox-title="بخش اوقات شرعی و ساعت جهانی">
+            <img src="commercial/promo_prayer_world.png" alt="نمایش تب اوقات شرعی با تم زمرد تیره و تب ساعت جهانی با تم لاجورد و طلا" loading="lazy" width="1600" height="960">
+          </div>
+        </article>
+
+        <article class="showcase-card">
+          <div class="showcase-meta">
+            <div>
+              <h3>تقویم و آرشیو یادآورها + تابلو بازار و آب‌وهوا</h3>
+              <p>همگام‌سازی خودکار وضعیت هوا، نرخ ارز، سکه، طلا، رمزارزها و کالاهای جهانی بدون افت سرعت.</p>
+            </div>
+            <span class="tag">تم‌های شفق کیهانی و ابسیدین مس</span>
+          </div>
+          <div class="showcase-media" data-lightbox-src="commercial/promo_weather_market.png" data-lightbox-title="تقویم ماهانه و تابلو آب‌وهوا و بازار لحظه‌ای">
+            <img src="commercial/promo_weather_market.png" alt="نمایش تقویم و یادآورها با تم شفق کیهانی در کنار تب آب‌وهوا و بازار با تم ابسیدین و مس" loading="lazy" width="1600" height="960">
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="download">
+      <div class="download-box">
+        <h2>آمادهٔ نصب روی ویندوز شما</h2>
+        <p>
+          نصاب مستقل ویندوز شامل تمام پیش‌نیازها و فونت وزیرمتن است و بدون نیاز به نصب پایتون در چند ثانیه آمادهٔ اجرا می‌شود.
+        </p>
+        <div class="hero-cta" style="margin-bottom:0.6rem;">
+          <a class="btn btn-primary btn-lg" href="https://github.com/grandmeysam69/persian-calendar-widget/releases/latest">
+            دانلود PersianCalendar-Setup-v1.0-win64.exe
+          </a>
+          <a class="btn btn-ghost btn-lg" href="https://github.com/grandmeysam69/persian-calendar-widget" target="_blank" rel="noopener">
+            صفحهٔ پروژه در گیت‌هاب
+          </a>
+        </div>
+        <div class="spec-pills">
+          <span>Windows 10 / 11 (64-bit)</span>
+          <span>حجم نصاب: ~۳۳ مگابایت</span>
+          <span>اجرای بدون ویجت (System Tray)</span>
+          <span>متن‌باز · Python + PySide6</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-links">
+        <a href="https://github.com/grandmeysam69/persian-calendar-widget" target="_blank" rel="noopener">مخزن گیت‌هاب پروژه</a>
+        <a href="https://github.com/grandmeysam69/" target="_blank" rel="noopener">سایر پروژه‌ها</a>
+        <a href="mailto:grandmeysam69@gmail.com">ارتباط با سازنده (ایمیل)</a>
+      </div>
+      <div>ساخته شده با دقت توسط میثم مرسلی · نسخهٔ ۱.۰</div>
+    </div>
+  </footer>
+
+  <dialog id="lightbox" closedby="any" aria-labelledby="lbTitle">
+    <div class="lb-head">
+      <span id="lbTitle" class="lb-title">پیش‌نمایش تصویر</span>
+      <button id="lbClose" class="lb-close" type="button" aria-label="بستن پیش‌نمایش">✕</button>
+    </div>
+    <img id="lbImg" src="" alt="">
+  </dialog>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const toggle = document.getElementById('themeToggle');
+      function syncThemeBtn() {
+        const isLight = root.getAttribute('data-theme') === 'light';
+        toggle.textContent = isLight ? 'تم تیره' : 'تم روشن';
+      }
+      toggle.addEventListener('click', () => {
+        const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+        if (next === 'light') root.setAttribute('data-theme', 'light');
+        else root.removeAttribute('data-theme');
+        syncThemeBtn();
+      });
+      syncThemeBtn();
+
+      const dlg = document.getElementById('lightbox');
+      const lbImg = document.getElementById('lbImg');
+      const lbTitle = document.getElementById('lbTitle');
+      const lbClose = document.getElementById('lbClose');
+
+      document.querySelectorAll('[data-lightbox-src]').forEach((el) => {
+        el.addEventListener('click', () => {
+          lbImg.src = el.getAttribute('data-lightbox-src');
+          lbImg.alt = el.getAttribute('data-lightbox-title') || '';
+          lbTitle.textContent = el.getAttribute('data-lightbox-title') || 'پیش‌نمایش تصویر';
+          dlg.showModal();
+        });
+      });
+
+      lbClose.addEventListener('click', () => dlg.close());
+
+      // Fallback light-dismiss for browsers without native dialog closedby support
+      if (!('closedBy' in HTMLDialogElement.prototype)) {
+        dlg.addEventListener('click', (event) => {
+          if (event.target !== dlg) return;
+          const rect = dlg.getBoundingClientRect();
+          const inContent = (
+            rect.top <= event.clientY &&
+            event.clientY <= rect.top + rect.height &&
+            rect.left <= event.clientX &&
+            event.clientX <= rect.left + rect.width
+          );
+          if (!inContent) dlg.close();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
