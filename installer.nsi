@@ -14,7 +14,7 @@ Unicode True
 !define UNINST_REG_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}"
 !define AUTOSTART_REG_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 
-Name "${APP_NAME} ${APP_VERSION}"
+Name "$(ProductTitle) ${APP_VERSION}"
 OutFile "dist\PersianCalendar-Setup-v${APP_VERSION}-win64.exe"
 InstallDir "$LOCALAPPDATA\Programs\${APP_ID}"
 InstallDirRegKey HKCU "${UNINST_REG_KEY}" "InstallLocation"
@@ -36,7 +36,14 @@ VIAddVersionKey "LegalCopyright" "© 2026 ${PUBLISHER}"
 !define MUI_UNICON "assets\app.ico"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\PersianCalendar.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "اجرای تقویم فارسی پس از پایان نصب"
+!define MUI_LANGDLL_ALLLANGUAGES
+!define MUI_LANGDLL_ALWAYSSHOW
+!define MUI_LANGDLL_WINDOWTITLE "Persian Calendar | زبان نصب"
+!define MUI_LANGDLL_INFO "Select the setup language.  /  زبان نصب را انتخاب کنید."
+!define MUI_LANGDLL_REGISTRY_ROOT HKCU
+!define MUI_LANGDLL_REGISTRY_KEY "${UNINST_REG_KEY}"
+!define MUI_LANGDLL_REGISTRY_VALUENAME "InstallerLanguage"
+!insertmacro MUI_RESERVEFILE_LANGDLL
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
@@ -46,17 +53,26 @@ VIAddVersionKey "LegalCopyright" "© 2026 ${PUBLISHER}"
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 
+!insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Farsi"
 
+LangString ProductTitle ${LANG_ENGLISH} "Persian Calendar"
+LangString ProductTitle ${LANG_FARSI} "${APP_NAME}"
+LangString UnsupportedWindows ${LANG_ENGLISH} "Persian Calendar requires 64-bit Windows 10 or later."
+LangString UnsupportedWindows ${LANG_FARSI} "برای نصب تقویم فارسی به ویندوز ۱۰ یا جدیدتر (۶۴ بیتی) نیاز دارید."
+
 Function .onInit
+  StrCpy $LANGUAGE ${LANG_ENGLISH}
+  !insertmacro MUI_LANGDLL_DISPLAY
   ${IfNot} ${RunningX64}
-    MessageBox MB_ICONSTOP|MB_OK "این برنامه فقط بر روی نسخه‌های ۶۴ بیتی ویندوز ۱۰ و ۱۱ قابل نصب است."
+  ${OrIfNot} ${AtLeastWin10}
+    MessageBox MB_ICONSTOP|MB_OK "$(UnsupportedWindows)"
     Abort
   ${EndIf}
-  ${IfNot} ${AtLeastWin10}
-    MessageBox MB_ICONSTOP|MB_OK "برای نصب تقویم فارسی حداقل به ویندوز ۱۰ (۶۴ بیتی) یا ویندوز ۱۱ نیاز دارید."
-    Abort
-  ${EndIf}
+FunctionEnd
+
+Function un.onInit
+  !insertmacro MUI_UNGETLANGUAGE
 FunctionEnd
 
 Section "PersianCalendar (Main)" SecMain
