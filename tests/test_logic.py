@@ -74,7 +74,7 @@ class DatasourceTests(unittest.TestCase):
         self.assertEqual(source, "local")
         self.assertEqual(times, {
             "fajr": "05:27", "sunrise": "06:56", "dhuhr": "11:54",
-            "sunset": "16:51", "maghrib": "17:11", "midnight": "23:54",
+            "sunset": "16:51", "maghrib": "17:11", "midnight": "23:09",
         })
 
     def test_fetch_prayers_falls_back_to_local_formula(self):

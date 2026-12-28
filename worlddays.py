@@ -365,6 +365,11 @@ def _programmers_day(year: int) -> _dt.date:
     return _dt.date(year, 1, 1) + _dt.timedelta(days=255)
 
 
+INTL_HINTS = (
+    "روز جهانی", "روز بین‌المللی", "هفتهٔ جهانی", "world ", "international ",
+    "سازمان ملل", "یونسکو", "سازمان جهانی",
+)
+
 def for_date(day: _dt.date) -> list[str]:
     """Return all culturally appropriate offline international occasions for *day*."""
     out: list[str] = []

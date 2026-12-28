@@ -1,0 +1,5 @@
+City coordinate corrections adapted from GeoNames, Iran extract.
+https://www.geonames.org/export/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/)
+For county names, the selected points include Mohammadabad (Rigan), Hajjiabad
+(Zarrin Dasht), Asadiyeh (Darmian), Herat (Khatam), Pol-e Sefid (Savadkuh)
+and Sardasht (Bashagard). Nurabad here is in Lorestan.

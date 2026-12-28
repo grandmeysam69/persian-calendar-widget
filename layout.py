@@ -7,9 +7,11 @@ once; after that the user owns it (designer in the settings window).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import datetime as _dt
+from functools import lru_cache
 
-from PySide6.QtCore import QDateTime, QTimeZone
-from PySide6.QtGui import QFont, QFontMetricsF
+from PySide6.QtCore import QDateTime, QPointF, QRectF, Qt, QTimeZone
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QLinearGradient, QPen
 
 import hijri
 import jalali
@@ -161,7 +163,7 @@ _SEASONS = ("بهار", "تابستان", "پاییز", "زمستان")
 KIND_LABEL = dict(KINDS)
 
 
-@dataclass
+@dataclass(eq=False)
 class Item:
     kind: str
     x: float
@@ -272,8 +274,37 @@ class Layout:
 # --------------------------------------------------------------------------- #
 #  text + metrics
 # --------------------------------------------------------------------------- #
+@lru_cache(maxsize=64)
+def _occasion_groups(day, events, international, calendar_events):
+    """Split the calendar's combined list without losing unofficial days."""
+    official, other = {}, {}
+    for raw in worlddays.fun_for_date(day) + list(international) + worlddays.for_date(day):
+        title = worlddays.to_persian_or_skip(raw)
+        if title:
+            other.setdefault(worlddays.normalize_key(title), title)
+    for raw in events + calendar_events:
+        title = worlddays.to_persian_or_skip(raw)
+        if not title:
+            continue
+        key = worlddays.normalize_key(title)
+        if key in other or worlddays.is_fun_day(title) or any(h in title for h in worlddays.INTL_HINTS):
+            other.setdefault(key, title)
+        else:
+            official.setdefault(key, title)
+    return tuple(official.values()), tuple(other.values())
+
+
+def occasion_texts(snap, first=False):
+    day = _dt.date(*jalali.jalali_to_gregorian(snap.jy, snap.jm, snap.jd))
+    month = getattr(snap, "month_events", None) or {}
+    groups = _occasion_groups(day, tuple(getattr(snap, "events", ()) or ()),
+                              tuple(getattr(snap, "intl", ()) or ()), tuple(month.get(str(snap.jd)) or ()))
+    empty = ("امروز مناسبت رسمی ندارد", "امروز مناسبت غیررسمی ثبت نشده")
+    return tuple((titles[0] if first else "  ·  ".join(titles)) if titles else fallback
+                 for titles, fallback in zip(groups, empty))
+
+
 def texts_for(snap) -> dict[str, str]:
-    import datetime as _dt
 
     prayers = getattr(snap, "prayers", {}) or {}
 
@@ -317,11 +348,7 @@ def texts_for(snap) -> dict[str, str]:
     in_season = sum(jalali.month_length(snap.jy, m) for m in range(s_start_m, snap.jm)) + snap.jd
     rem_season = max(1, season_len - in_season + 1)
 
-    intl_list = [
-        c for c in (worlddays.to_persian_or_skip(x) for x in (getattr(snap, "intl", None) or []))
-        if c
-    ]
-    prim_ev = worlddays.to_persian_or_skip(getattr(snap, "primary_event", "") or "")
+    official, international = occasion_texts(snap)
     w = getattr(snap, "_weather", None)
     if w is not None:
         w_temp = f"{jalali.fa_num(w.temp_c)}°"
@@ -341,11 +368,11 @@ def texts_for(snap) -> dict[str, str]:
         "time": "\u200e" + f"{jalali.fa_num(now.hour, 2)}:{jalali.fa_num(now.minute, 2)}",
         "time_sec": "\u200e" + f"{jalali.fa_num(now.hour, 2)}:{jalali.fa_num(now.minute, 2)}:{jalali.fa_num(now.second, 2)}",
         "world_clock": "  ·  ".join(wc_parts),
-        "sunrise": f"طلوع {clock('sunrise')}" if clock("sunrise") else "",
-        "sunset": f"غروب {clock('sunset')}" if clock("sunset") else "",
+        "sunrise": f"طلوع {clock('sunrise')}" if clock("sunrise") else "طلوع —",
+        "sunset": f"غروب {clock('sunset')}" if clock("sunset") else "غروب —",
         "nextprayer": f"{label} {jalali.fa_digits(when)}" if label and when else "اذان —",
-        "event": prim_ev,
-        "intl": (intl_list[0] if intl_list else ""),
+        "event": official,
+        "intl": international,
         "year_progress": f"{jalali.fa_num(pct)}٪ از {jalali.fa_num(snap.jy)}",
         "season": f"{_SEASONS[s_idx]} · {jalali.fa_num(rem_season)} روز تا {_SEASONS[s_next_idx]}",
         "weather_temp": w_temp,
@@ -509,7 +536,7 @@ def item_text(item: Item, snap) -> str:
         return info[sub_k]
     if item.kind == "weather_city":
         w = getattr(snap, "_weather", None)
-        return w.city if w is not None else "تهران"
+        return w.city if w is not None else getattr(snap, "city", "تهران")
     if item.kind in ("rem_stage", "rem_title", "rem_time"):
         rinfo = _rem_texts(snap, tid)
         return rinfo[item.kind.split("_")[1]]
@@ -517,19 +544,16 @@ def item_text(item: Item, snap) -> str:
         return _weather_metric_text(snap, tid)
     if item.kind == "market_value":
         return _market_value_text(snap, tid)
-    if item.kind == "event" and tid == "all":
-        evs = [worlddays.to_persian_or_skip(x) for x in (getattr(snap, "events", None) or [])]
-        evs = [x for x in evs if x][:3]
-        return "  ·  ".join(evs) if evs else ""
-    if item.kind == "intl" and tid == "all":
-        ints = [worlddays.to_persian_or_skip(x) for x in (getattr(snap, "intl", None) or [])]
-        ints = [x for x in ints if x][:3]
-        return "  ·  ".join(ints) if ints else ""
+    if item.kind in ("event", "intl"):
+        official, international = occasion_texts(snap, first=tid == "first")
+        return official if item.kind == "event" else international
     return texts_for(snap).get(item.kind, "")
 
 
 def default_target_id(kind: str, snap=None) -> str:
     """Sensible default sub-target for newly created modular items."""
+    if kind in ("event", "intl"):
+        return "all"
     if kind == "icon":
         return "sparkles"
     if kind == "prayer_item":
@@ -557,7 +581,7 @@ def default_item_size(kind: str) -> float:
         return 42.0
     if kind == "icon":
         return 32.0
-    if kind in ("prayer_item", "market_value", "weather_metric", "world_city_clock",
+    if kind in ("event", "intl", "prayer_item", "market_value", "weather_metric", "world_city_clock",
                 "world_city_name", "world_city_time", "world_city_phase", "world_city_date",
                 "world_city_diff", "weather_city", "rem_stage", "rem_title", "rem_time"):
         return 20.0
@@ -594,8 +618,6 @@ def target_options_for_kind(kind: str, reminders: list | None = None) -> tuple[s
 
 def item_rect(item: Item, snap, family: str):
     """(x, y, width, height) of the drawn text or rich card, in layout coordinates."""
-    from PySide6.QtCore import QRectF
-
     if item.kind in ICON_SIZED_KINDS:
         sz = max(10.0, float(item.size))
         return QRectF(item.x, item.y, sz, sz), sz * 0.85
@@ -605,19 +627,72 @@ def item_rect(item: Item, snap, family: str):
         rw, rh = richwidgets.rich_box_size(item.kind, item.size)
         return QRectF(item.x, item.y, rw, rh), rh * 0.78
 
+    return text_rect(item, item_text(item, snap), family)
+
+
+_WRAP_FLAGS = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap
+
+
+def text_rect(item, text, family):
     font = item_font(item, family)
     fm = QFontMetricsF(font)
-    text = item_text(item, snap)
     width = fm.horizontalAdvance(text) if text else item.size * 0.5
-    ascent = fm.ascent()
-    descent = fm.descent()
-    return QRectF(item.x, item.y, width, ascent + descent), ascent
+    height = fm.height()
+    # Wrap at a fixed number of em so resizing the font scales the whole block.
+    if item.kind in ("event", "intl") and width > 20 * font.pixelSize():
+        width = 20 * font.pixelSize()
+        bounds = fm.boundingRect(QRectF(0, 0, width, 100000), _WRAP_FLAGS, text)
+        width = max(width, bounds.width()) + 1
+        height = bounds.height() + 1
+    return QRectF(item.x, item.y, width, height), fm.ascent()
+
+
+def fitted_text_rect(item, rect, layout):
+    """Fit changed live text at paint time without rewriting the saved design."""
+    if layout is None:
+        return QRectF(rect)
+    bounds = rotated_rect_bounds(rect, item.angle)
+    scale = min(1.0, layout.w / max(1, bounds.width()), layout.h / max(1, bounds.height()))
+    if item.kind in ("event", "intl") and len(layout.items) > 1 and not item.angle % 360:
+        # Keep a longer day's text below/beside neighbouring preset fields.
+        if 0 <= rect.x() < layout.w - 8 and 0 <= rect.y() < layout.h - 8:
+            scale = min(scale, (layout.w - rect.x()) / max(1, rect.width()),
+                        (layout.h - rect.y()) / max(1, rect.height()))
+    hw, hh = bounds.width() * scale / 2, bounds.height() * scale / 2
+    fit = QRectF(rect.x(), rect.y(), rect.width() * scale, rect.height() * scale)
+    fit.moveCenter(QPointF(max(hw, min(layout.w - hw, fit.center().x())),
+                           max(hh, min(layout.h - hh, fit.center().y()))))
+    return fit
+
+
+def draw_text_item(p, item, text, family, layout, color, grad_colors=(), dx=0, dy=0):
+    """Use the same geometry for the studio, desktop, shadows and hit testing."""
+    rect, ascent = text_rect(item, text, family)
+    fit = fitted_text_rect(item, rect, layout)
+    scale = fit.width() / max(0.01, rect.width())
+    p.save()
+    p.translate(fit.center() + QPointF(dx, dy))
+    p.rotate(item.angle)
+    p.scale(scale, scale)
+    rect.moveCenter(QPointF())
+    p.setFont(item_font(item, family))
+    if len(grad_colors) >= 2:
+        gradient = QLinearGradient(rect.topLeft(), rect.bottomRight())
+        for index, value in enumerate(grad_colors):
+            gradient.setColorAt(index / (len(grad_colors) - 1), QColor(value))
+        p.setPen(QPen(gradient, 0))
+    else:
+        p.setPen(color)
+    if item.kind in ("event", "intl"):
+        p.drawText(rect.adjusted(0, 0, 0.5, 0.5), _WRAP_FLAGS | Qt.TextFlag.TextDontClip, text)
+    else:
+        p.drawText(rect.topLeft() + QPointF(0, ascent), text)
+    p.restore()
 
 
 def rotated_rect_bounds(rect, angle_deg: float):
     """Axis-aligned bounding QRectF of *rect* rotated around its center."""
     import math
-    from PySide6.QtCore import QRectF
 
     if not angle_deg % 360:
         return QRectF(rect)
@@ -828,22 +903,13 @@ def build_from_style(style_id: str, base: float, snap, family: str, target_id: s
                               styles.ROLE_WEIGHT[role]))
         if not items:
             continue
-        widths = []
-        ascents = []
-        descents = []
+        ascents, descents = [], []
         for item in items:
+            rect, ascent = item_rect(item, snap, family)
             if item.kind in RICH_KINDS:
-                import richwidgets
-                rw, rh = richwidgets.rich_box_size(item.kind, item.size)
-                widths.append(rw)
-                ascents.append(rh)
-                descents.append(0.0)
-            else:
-                font = item_font(item, family)
-                fm = QFontMetricsF(font)
-                widths.append(fm.horizontalAdvance(texts[item.kind]))
-                ascents.append(fm.ascent())
-                descents.append(fm.descent())
+                ascent = rect.height()
+            ascents.append(ascent)
+            descents.append(rect.height() - ascent)
         rows.append(items)
         row_metrics.append((max(ascents) + max(descents), max(ascents)))
 
@@ -854,13 +920,7 @@ def build_from_style(style_id: str, base: float, snap, family: str, target_id: s
     for items in rows:
         total = 0.0
         for index, item in enumerate(items):
-            if item.kind in RICH_KINDS:
-                import richwidgets
-                rw, _ = richwidgets.rich_box_size(item.kind, item.size)
-                total += rw
-            else:
-                fm = QFontMetricsF(item_font(item, family))
-                total += fm.horizontalAdvance(texts[item.kind])
+            total += item_rect(item, snap, family)[0].width()
             if index:
                 total += gap_x
         row_widths.append(total)
@@ -893,11 +953,10 @@ def build_from_style(style_id: str, base: float, snap, family: str, target_id: s
                 item.x = x
                 item.y = y
             else:
-                fm = QFontMetricsF(item_font(item, family))
-                width = fm.horizontalAdvance(texts[item.kind])
-                x -= width
+                rect, baseline_offset = item_rect(item, snap, family)
+                x -= rect.width()
                 item.x = x
-                item.y = y + (ascent - fm.ascent())
+                item.y = y + (ascent - baseline_offset)
             out.append(item)
             x -= gap_x
         y += height + row_gap

@@ -8,14 +8,14 @@ Unicode True
 
 !define APP_NAME "تقویم فارسی"
 !define APP_ID "PersianCalendar"
-!define APP_VERSION "1.0"
+!define APP_VERSION "1.1"
 !define PUBLISHER "Meysam"
 !define CONTACT_EMAIL "grandmeysam69@gmail.com"
 !define UNINST_REG_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}"
 !define AUTOSTART_REG_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 
 Name "${APP_NAME} ${APP_VERSION}"
-OutFile "dist\PersianCalendar-Setup-v1.0-win64.exe"
+OutFile "dist\PersianCalendar-Setup-v${APP_VERSION}-win64.exe"
 InstallDir "$LOCALAPPDATA\Programs\${APP_ID}"
 InstallDirRegKey HKCU "${UNINST_REG_KEY}" "InstallLocation"
 RequestExecutionLevel user
@@ -24,11 +24,11 @@ ShowInstDetails show
 ShowUninstDetails show
 
 ; Version metadata shown in Windows File Properties
-VIProductVersion "1.0.0.0"
+VIProductVersion "1.1.0.0"
 VIAddVersionKey "ProductName" "Persian Calendar Widget"
 VIAddVersionKey "CompanyName" "${PUBLISHER}"
 VIAddVersionKey "FileDescription" "Persian Calendar & Desktop Widget Studio Installer"
-VIAddVersionKey "FileVersion" "1.0.0.0"
+VIAddVersionKey "FileVersion" "1.1.0.0"
 VIAddVersionKey "ProductVersion" "${APP_VERSION}"
 VIAddVersionKey "LegalCopyright" "© 2026 ${PUBLISHER}"
 

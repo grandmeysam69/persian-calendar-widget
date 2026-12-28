@@ -45,7 +45,7 @@ from monthview import MonthPopup
 from widget import DateWidget
 
 APP_NAME = "PersianCalendarWidget"
-APP_VERSION = "1.0"
+APP_VERSION = "1.1"
 INSTALL_PING_URL = (
     "https://script.google.com/macros/s/"
     "AKfycbwZ3rCoBmwZBrtg7qhf0PZe7AjX_OPd5-t2as-AZtiqCFY35Hw_nKHp9odPdOjfrPLZ7A/exec"
@@ -384,20 +384,10 @@ class CalendarApp(QObject):
         self.snap._market_currency = str(self.cfg.get("market_currency", "both") or "both")
         self.snap._world_clocks = list(self.cfg.get("world_clocks") or [])
         self.snap._reminders = list(self.reminders)
-        self._prayer_stale = False
-        self._prayer_local = False
-        if not self.snap.prayers:
-            city = str(self.cfg.get("city", "تهران"))
-            backup = datasource.load_prayer_backup(city, today[0], today[1], today[2])
-            if backup:
-                self.snap.prayers = dict(backup.get("prayers") or {})
-                cached_day = (
-                    int(backup.get("jy", -1)), int(backup.get("jm", -1)),
-                    int(backup.get("jd", -1)),
-                )
-                if cached_day != today:
-                    self.snap.sources.append("cache")
-                    self._prayer_stale = True
+        self._prayer_local = "local" in self.snap.sources
+        city = str(self.cfg.get("city", "تهران"))
+        if self.snap.city != city or not self.snap.prayers:
+            self._set_local_prayers(city)
             QTimer.singleShot(250, self.refresh_prayers_async)
 
         # Autostart often beats Wi-Fi/login: keep trying until the network is up.
@@ -495,7 +485,7 @@ class CalendarApp(QObject):
     def _needs_boot_data(self) -> bool:
         return (not getattr(self.snap, "prayers", None)
                 or getattr(self, "_prayer_local", False)
-                or getattr(self, "_prayer_stale", False) or self.weather is None)
+                or self.weather is None)
 
     def _schedule_boot_retry(self, delay: float | None = None) -> None:
         delays = (6, 12, 20, 35, 60, 120, 180, 300)
@@ -669,6 +659,9 @@ class CalendarApp(QObject):
         today = jalali.today_jalali()
         if today != (self.snap.jy, self.snap.jm, self.snap.jd):
             self.snap = datasource.offline_snapshot()
+            self._set_local_prayers(self.cfg["city"])
+            if self._settings is not None:
+                self._settings.on_prayers_updated()
             self.snap._weather = self.weather
             self.snap._market = self.market
             self.snap._market_currency = str(self.cfg.get("market_currency", "both") or "both")
@@ -678,7 +671,7 @@ class CalendarApp(QObject):
             self._update_tray()
             self.refresh_async()
             self.refresh_mw_async()
-            self.refresh_prayers_async()
+            self.refresh_prayers_async(force=True)
         else:
             self._for_each("update")
 
@@ -983,7 +976,19 @@ class CalendarApp(QObject):
                     5000,
                 )
             return
+        # A calendar request may finish after a city switch or midnight.
+        if not self.snap.same_day(snap):
+            self.refresh_async()
+            return
+        if snap.city != self.cfg["city"]:
+            snap.city = self.cfg["city"]
+            snap.prayers = dict(self.snap.prayers)
+            markers = ("aladhan", "local", "cache")
+            snap.sources = [src for src in snap.sources if src not in markers]
+            snap.sources.extend(src for src in self.snap.sources if src in markers)
+            datasource.save_cache(snap)
         self.snap = snap
+        self._prayer_local = "local" in snap.sources
         self.snap._weather = getattr(self, "weather", None)
         self.snap._market = getattr(self, "market", None)
         self.snap._market_currency = str(self.cfg.get("market_currency", "both") or "both")
@@ -1074,6 +1079,15 @@ class CalendarApp(QObject):
             clock = jalali.fa_digits(_dt.datetime.fromtimestamp(stamp).strftime("%H:%M"))
         return f"آخرین به‌روزرسانی {clock} — {' + '.join(sources)}"
 
+    def _set_local_prayers(self, city: str) -> None:
+        snap = self.snap
+        snap.city = city
+        snap.prayers, src = datasource.compute_prayers(snap.jy, snap.jm, snap.jd, city)
+        snap.sources = [s for s in snap.sources if s not in ("cache", "local", "aladhan")]
+        self._prayer_local = src == "local"
+        if src:
+            snap.sources.append(src)
+
     def refresh_prayers_async(self, force: bool = False) -> None:
         """Fill a missing prayer slot quickly without waiting for a full refresh."""
         if self._prayer_busy and not force:
@@ -1113,9 +1127,8 @@ class CalendarApp(QObject):
             self._schedule_boot_retry()
             return
         self.snap.prayers = dict(prayers)
-        self._prayer_stale = False
         self._prayer_local = source == "local"
-        for marker in ("cache", "local"):
+        for marker in ("cache", "local", "aladhan"):
             if source and source != marker and marker in self.snap.sources:
                 self.snap.sources.remove(marker)
         if source and source not in self.snap.sources:
@@ -1419,6 +1432,11 @@ class CalendarApp(QObject):
     def set_city(self, city: str) -> None:
         self.cfg["city"] = city
         save_config(self.cfg)
+        self._set_local_prayers(city)
+        self._for_each("set_snapshot", self.snap)
+        self._update_tray()
+        if self._settings is not None:
+            self._settings.on_prayers_updated()
         # Prayer times and weather depend on the city: refresh them first and
         # let the full calendar refresh run in parallel.
         self.refresh_prayers_async(force=True)

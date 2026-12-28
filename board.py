@@ -877,7 +877,7 @@ class Board(QWidget):
         keys = ("bold", "color", "dup", "detach", "delete")
         total = len(keys) * bw + (len(keys) - 1) * gap
         x = box.center().x() - total / 2.0
-        y = box.top() - bh - 26.0
+        y = box.top() - bh - (34.0 if self.selected in self.loose else 26.0)
         owner = self.owner_of(self.selected)
         if owner >= 0:
             wtop = self.to_board(self.widgets[owner]["rect"]).top()
@@ -951,14 +951,10 @@ class Board(QWidget):
         if item.kind in layout_mod.ICON_SIZED_KINDS or item.kind in layout_mod.RICH_KINDS:
             rect, _ = layout_mod.item_rect(item, self.snap, self.family)
             return rect
-        text = layout_mod.item_text(item, self.snap)
-        if text:
-            rect, _ = layout_mod.item_rect(item, self.snap, self.family)
-            return rect
-        label = f"[{layout_mod.KIND_LABEL.get(item.kind, item.kind)}]"
-        font = layout_mod.item_font(item, self.family)
-        fm = QFontMetricsF(font)
-        return QRectF(item.x, item.y, fm.horizontalAdvance(label), fm.ascent() + fm.descent())
+        text = layout_mod.item_text(item, self.snap) or f"[{layout_mod.KIND_LABEL.get(item.kind, item.kind)}]"
+        rect, _ = layout_mod.text_rect(item, text, self.family)
+        owner = self.owner_of(item)
+        return layout_mod.fitted_text_rect(item, rect, self.widgets[owner]["layout"] if owner >= 0 else None)
 
     def _item_box(self, item: Item) -> QRectF | None:
         rect = self._item_rect(item)
@@ -1193,6 +1189,12 @@ class Board(QWidget):
         # 6. Floating Widget Title Badges
         for index, widget in enumerate(self.widgets):
             self._paint_widget_badge(p, index, widget)
+
+        for index, item in enumerate(self.loose):
+            if item.visible:
+                box = layout_mod.rotated_rect_bounds(self._loose_box(item), item.angle)
+                self._paint_badge(p, box.adjusted(-6, -4, 6, 4), self.loose_label(index),
+                                  item is self.selected, theme.qc(self.pal.accent))
 
         # 7. Detached item preview while dragging out of a widget
         if self._mode == "item" and self._drag_detached and self.selected is not None:
@@ -1511,9 +1513,9 @@ class Board(QWidget):
                 if self._mode == "item" and self._drag_detached and item is self.selected:
                     continue
                 if use_shadow and item.kind not in layout_mod.RICH_KINDS and item.kind not in layout_mod.ICON_SIZED_KINDS:
-                    self._paint_item_local(p, item, override_col=shadow_col, dx=0.9, dy=1.4)
+                    self._paint_item_local(p, item, layout=lay, override_col=shadow_col, dx=0.9, dy=1.4)
                 self._paint_item_local(
-                    p, item, default_col=default_col, accent_col=QColor(wtheme.accent),
+                    p, item, layout=lay, default_col=default_col, accent_col=QColor(wtheme.accent),
                     grad_colors=grad_cols if not item.color else (),
                 )
             p.restore()
@@ -1525,13 +1527,20 @@ class Board(QWidget):
         tint = QColor(widget.get("color") or "#7DE3FF")
         lay: Layout = widget["layout"]
         badge_text = f"ویجت {jalali.fa_num(index + 1)}" + (" • خالی" if not lay.items else "")
+        self._paint_badge(p, rect, badge_text, active, tint, widget)
+
+    @staticmethod
+    def loose_label(index: int) -> str:
+        return f"آواره {jalali.fa_num(index + 1)}"
+
+    def _paint_badge(self, p, rect, badge_text, active, tint, widget=None):
         bf = QFont(self.family)
         bf.setPixelSize(10)
         bf.setWeight(QFont.Weight.Bold if active else QFont.Weight.Medium)
         fm = QFontMetricsF(bf)
         bw = fm.horizontalAdvance(badge_text) + 14.0
         bh = 18.0
-        angle = float(widget.get("rotation", 0) or 0)
+        angle = float(widget.get("rotation", 0) or 0) if widget else 0.0
 
         p.save()
         if abs(angle) > 0.01:
@@ -1546,23 +1555,28 @@ class Board(QWidget):
         else:
             r = self._ruler_off()
             bx = max(r + 4.0, min(rect.right() - bw, self.width() - bw - 4.0))
+            if widget is None and active:
+                bx = min(self.width() - bw - 4.0, max(bx, rect.center().x() + 12.0))
             by = rect.top() - bh - 5.0
             if by < r + 4.0:
                 by = rect.bottom() + 5.0
+                if widget is None and active:
+                    by += 38.0
             pill = QRectF(bx, by, bw, bh)
 
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(tint if active else QColor(theme._mix(self.pal.bg_top, self.pal.text, 0.18)))
         p.drawRoundedRect(pill, 6, 6)
         p.setFont(bf)
-        p.setPen(QColor("#091A16") if active else theme.qc(self.pal.text))
+        active_text = QColor("#091A16" if tint.lightnessF() > 0.6 or tint.green() > 160 else "#FFFFFF")
+        p.setPen(active_text if active else theme.qc(self.pal.text))
         p.drawText(pill, Qt.AlignmentFlag.AlignCenter, badge_text)
         p.restore()
 
     def _paint_item_local(
         self, p: QPainter, item: Item, default_col: QColor | None = None,
         override_col: QColor | None = None, dx: float = 0.0, dy: float = 0.0,
-        accent_col: QColor | None = None, grad_colors: tuple[str, ...] = (),
+        accent_col: QColor | None = None, grad_colors: tuple[str, ...] = (), layout=None,
     ) -> None:
         if self.snap is None:
             return
@@ -1641,9 +1655,6 @@ class Board(QWidget):
         is_placeholder = not bool(text)
         if is_placeholder:
             text = f"[{layout_mod.KIND_LABEL.get(item.kind, item.kind)}]"
-        font = layout_mod.item_font(item, self.family)
-        fm = QFontMetricsF(font)
-        p.setFont(font)
         if override_col is not None:
             col = override_col
         elif item.color:
@@ -1655,31 +1666,8 @@ class Board(QWidget):
         if is_placeholder and override_col is None:
             col = QColor(col)
             col.setAlpha(130)
-            p.setPen(col)
-        elif override_col is None and grad_colors and len(grad_colors) >= 2:
-            rect_g, _ = layout_mod.item_rect(item, self.snap, self.family)
-            if item.angle % 360:
-                rg = QRectF(-rect_g.width() / 2.0, -rect_g.height() / 2.0, rect_g.width(), rect_g.height())
-            else:
-                rg = QRectF(item.x + dx, item.y + dy, rect_g.width(), rect_g.height())
-            lg = QLinearGradient(rg.topLeft(), rg.bottomRight())
-            for gi, gc in enumerate(grad_colors):
-                lg.setColorAt(gi / max(1, len(grad_colors) - 1), QColor(gc))
-            p.setPen(QPen(lg, 0))
-        else:
-            p.setPen(col)
-        if item.angle % 360:
-            rect, ascent = layout_mod.item_rect(item, self.snap, self.family)
-            if is_placeholder:
-                rect = QRectF(item.x, item.y, fm.horizontalAdvance(text), fm.ascent() + fm.descent())
-                ascent = fm.ascent()
-            p.save()
-            p.translate(rect.center() + QPointF(dx, dy))
-            p.rotate(item.angle)
-            p.drawText(QPointF(-rect.width() / 2.0, -rect.height() / 2.0 + ascent), text)
-            p.restore()
-        else:
-            p.drawText(QPointF(item.x + dx, item.y + fm.ascent() + dy), text)
+        layout_mod.draw_text_item(p, item, text, self.family, layout, col,
+                                  () if is_placeholder or override_col is not None else grad_colors, dx, dy)
 
     def _paint_loose(self, p: QPainter, item: Item, s: float) -> None:
         if self.snap is None:
@@ -2135,8 +2123,9 @@ class Board(QWidget):
         shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
         alt = bool(event.modifiers() & Qt.KeyboardModifier.AltModifier)
 
-        # 4. Click on an item inside any widget
-        item = self._item_at(pos)
+        # Loose items paint above the widget contents.
+        loose = self._loose_at(pos)
+        item = self._item_at(pos) if loose is None else None
         if item is not None:
             owner = self.owner_of(item)
             if alt and owner >= 0:
@@ -2176,7 +2165,6 @@ class Board(QWidget):
             return
 
         # 5. Click on a loose item
-        loose = self._loose_at(pos)
         if loose is not None:
             if alt:
                 clone = Item(loose.kind, loose.x, loose.y, loose.size, loose.weight, loose.color, loose.angle,
@@ -2808,7 +2796,7 @@ class Board(QWidget):
                 t_entry = self.widgets[target]
                 t_lay = t_entry["layout"]
                 if item.kind in layout_mod.RICH_KINDS:
-                    self._fit_widget_to_rich_item(t_entry, item)
+                    self._expand_for_item(t_entry, item)
                 trect = t_entry["rect"]
                 item.x = round(self._drag_screen_pos.x() - trect.x(), 1)
                 item.y = round(self._drag_screen_pos.y() - trect.y(), 1)
@@ -2845,7 +2833,7 @@ class Board(QWidget):
                 self._dirty = True
             else:
                 index = self._widget_index_at(event.position(), 14)
-                if index >= 0:
+                if index >= 0 and self._dirty:
                     self.attach_loose(index, commit=False)
 
         needs_commit = self._dirty
@@ -2867,11 +2855,19 @@ class Board(QWidget):
         menu = QMenu(self)
         menu.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
 
-        hit_item = self._item_at(pos) or self._loose_at(pos)
+        hit_item = self._loose_at(pos) or self._item_at(pos)
         hit_widget = self._widget_at(pos)
 
         if hit_item is not None:
             self.select_item(hit_item)
+            if hit_item in self.loose:
+                icon = uikit.svg_qicon("plus", theme.qc(self.pal.accent).name(), 18)
+                wrap = menu.addAction(icon, self.wrap_label(hit_item))
+                font = wrap.font()
+                font.setBold(True)
+                wrap.setFont(font)
+                wrap.triggered.connect(lambda: self.convert_loose_to_widget(hit_item))
+                menu.addSeparator()
             t_lbl, t_opts, is_icon_m = layout_mod.target_options_for_kind(
                 hit_item.kind, getattr(self, "reminders", None)
             )
@@ -2906,10 +2902,6 @@ class Board(QWidget):
             a_col = menu.addAction("تغییر رنگ…")
             a_col.triggered.connect(lambda: self._run_item_toolbar("color"))
             menu.addSeparator()
-            if hit_item in self.loose:
-                a_wrap = menu.addAction("تبدیل به ویجت هماندازه")
-                a_wrap.triggered.connect(lambda: self.convert_loose_to_widget(hit_item))
-                menu.addSeparator()
             a_up = menu.addAction("آوردن به جلو")
             a_up.triggered.connect(self.bring_forward)
             a_dn = menu.addAction("فرستادن به عقب")
@@ -2954,26 +2946,25 @@ class Board(QWidget):
 
         menu.exec(global_pos)
 
+    def wrap_label(self, item: Item) -> str:
+        return f"تبدیل {self.loose_label(self.loose.index(item))} به ویجت"
+
     def convert_loose_to_widget(self, item: Item | None = None) -> bool:
         """Wrap a loose addition in a widget exactly the size of that text."""
         item = item if item is not None else self.selected
         if item is None or item not in self.loose:
             return False
-        box = self._loose_box(item)
-        if box is None or box.isNull():
+        if self.snap is None:
             return False
-        s = max(1e-4, self._scale())
-        origin = self.to_screen(QPointF(box.left(), box.top()))
-        is_icon_box = item.kind in layout_mod.ICON_SIZED_KINDS
-        pad_x, pad_y = (4.0, 4.0) if is_icon_box else (14.0, 10.0)
-        width = max(MIN_W, box.width() / s + pad_x * 2)
-        height = max(MIN_H, box.height() / s + pad_y * 2)
-        rect = QRectF(origin.x(), origin.y(), width, height)
-
+        bounds = layout_mod.item_bounds(item, self.snap, self.family)
+        pad_x, pad_y = (4.0, 4.0) if item.kind in layout_mod.ICON_SIZED_KINDS else (14.0, 10.0)
+        width = max(MIN_W, bounds.width() + pad_x * 2)
+        height = max(MIN_H, bounds.height() + pad_y * 2)
+        rect = QRectF(0, 0, width, height)
+        rect.moveCenter(bounds.center())
         self.loose.remove(item)
-        item.x = pad_x
-        item.y = pad_y if is_icon_box else (pad_y / 2.0)
-        item.angle = float(getattr(item, "angle", 0) or 0)
+        item.x -= rect.x()
+        item.y -= rect.y()
         lay = Layout(width, height, [item])
         lay.card = True
         widget = {
@@ -2997,14 +2988,8 @@ class Board(QWidget):
         self.multi_widgets = []
         self.select_widget(len(self.widgets) - 1)
         self.changed.emit()
-        self.hint.emit("افزودنی به ویجت هماندازهاش تبدیل شد")
+        self.hint.emit(f"ویجت {jalali.fa_num(self.active + 1)} از آیتم آواره ساخته شد")
         return True
-
-    def _show_loose_menu(self, item: Item, global_pos) -> None:
-        menu = QMenu(self)
-        action = menu.addAction("تبدیل به ویجت هماندازه")
-        action.triggered.connect(lambda: self.convert_loose_to_widget(item))
-        menu.exec(global_pos)
 
     def wheelEvent(self, event):  # noqa: N802
         ad = event.angleDelta()
@@ -3233,14 +3218,14 @@ class Board(QWidget):
             )
             if was_empty and kind in layout_mod.ICON_SIZED_KINDS:
                 self._fit_empty_icon_widget(entry, item)
-            elif kind in layout_mod.RICH_KINDS:
-                self._fit_widget_to_rich_item(entry, item)
+            elif kind in layout_mod.RICH_KINDS or (was_empty and kind in ("event", "intl")):
+                self._expand_for_item(entry, item)
             rect = entry["rect"]
             lw, lh = float(layout.w), float(layout.h)
             r0 = self._item_rect(item)
             iw = r0.width() if r0 else 40.0
             ih = r0.height() if r0 else 38.0
-            if was_empty and (kind in layout_mod.RICH_KINDS or kind in layout_mod.ICON_SIZED_KINDS):
+            if was_empty and (kind in layout_mod.RICH_KINDS or kind in layout_mod.ICON_SIZED_KINDS or kind in ("event", "intl")):
                 item.x = round(max(INNER_PAD, (lw - iw) / 2.0), 1)
                 item.y = round(max(INNER_PAD, (lh - ih) / 2.0), 1)
             else:
@@ -3273,6 +3258,9 @@ class Board(QWidget):
             700,
             target_id=layout_mod.default_target_id(kind, self.snap),
         )
+        bounds = layout_mod.item_bounds(item, self.snap, self.family)
+        item.x = max(self.screen.left(), min(item.x, self.screen.right() - bounds.width() - 6))
+        item.y = max(self.screen.top(), min(item.y, self.screen.bottom() - bounds.height() - 6))
         self.loose.append(item)
         self.selected = item
         self.multi = []
@@ -3387,6 +3375,7 @@ class Board(QWidget):
         self.selected.x = round(rect.x() + self.selected.x, 1)
         self.selected.y = round(rect.y() + self.selected.y, 1)
         self.loose.append(self.selected)
+        self.selected_item.emit(self.selected)
         label = layout_mod.KIND_LABEL.get(self.selected.kind, self.selected.kind)
         msg = f"«{label}» از ویجت {jalali.fa_num(self.active + 1)} جدا شد"
         self._feedback = (msg, time.monotonic() + 1.4, QRectF(rect))
@@ -3414,6 +3403,7 @@ class Board(QWidget):
         self.widgets[index]["layout"].items.append(item)
         self.active = index
         self.selected_widget.emit(index)
+        self.selected_item.emit(item)
         label = layout_mod.KIND_LABEL.get(item.kind, item.kind)
         msg = f"«{label}» داخل ویجت {jalali.fa_num(index + 1)} قرار گرفت"
         self._feedback = (msg, time.monotonic() + 1.4, QRectF(rect))
@@ -3657,17 +3647,16 @@ class Board(QWidget):
         self.hint.emit("آیتم به اجزای قابل ویرایش تفکیک شد")
         return True
 
-    def _fit_widget_to_rich_item(self, entry: dict, item: Item) -> None:
-        """Expand *entry* cleanly when inserting a graphical card so it never overflows."""
-        import richwidgets
+    def _expand_for_item(self, entry: dict, item: Item) -> None:
+        """Make room for a graphical card or a new multi-line occasion."""
         layout = entry["layout"]
         wrect = entry["rect"]
         base_size = entry.get("size") or (layout.w, layout.h)
         cur_w = max(float(layout.w), float(base_size[0]))
         cur_h = max(float(layout.h), float(base_size[1]))
-        rw, rh = richwidgets.rich_box_size(item.kind, item.size)
-        need_w = rw + INNER_PAD * 2 + 8.0
-        need_h = rh + INNER_PAD * 2 + 8.0
+        bounds = layout_mod.item_bounds(item, self.snap, self.family)
+        need_w = bounds.width() + INNER_PAD * 2 + 8.0
+        need_h = bounds.height() + INNER_PAD * 2 + 8.0
         if need_w > cur_w or need_h > cur_h:
             nw = round(max(cur_w, need_w), 1)
             nh = round(max(cur_h, need_h), 1)
@@ -3720,8 +3709,8 @@ class Board(QWidget):
             self._fit_empty_icon_widget(entry, item)
             item.x = round(max(INNER_PAD, (layout.w - item.size) / 2.0), 1)
             item.y = round(max(INNER_PAD, (layout.h - item.size) / 2.0), 1)
-        elif kind in layout_mod.RICH_KINDS:
-            self._fit_widget_to_rich_item(entry, item)
+        elif kind in layout_mod.RICH_KINDS or (was_empty and kind in ("event", "intl")):
+            self._expand_for_item(entry, item)
             if was_empty:
                 r0 = self._item_rect(item)
                 if r0 is not None:

@@ -15,6 +15,7 @@ without a connection.  Everything is cached in
 from __future__ import annotations
 
 import html as _html
+import http.client
 import json
 import math as _math
 import os
@@ -27,6 +28,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from functools import lru_cache
 
 import datetime as _dt
 
@@ -43,12 +45,12 @@ UA = (
 )
 
 # Wikimedia requires a descriptive agent (a browser string gets a 429)
-WIKI_UA = "PersianCalendarWidget/1.0 (Windows desktop widget) python-urllib"
+WIKI_UA = "PersianCalendarWidget/1.1 (Windows desktop widget) python-urllib"
 
 TIME_IR = "https://www.time.ir/"
 TIME_IR_YEAR = "https://www.time.ir/fa/eventyear-{y}"
 HOLIDAY_API = "https://holidayapi.ir/jalali/{y}/{m}/{d}"
-PRAYER_API = "https://api.aladhan.com/v1/timingsByCity/{d}-{m}-{y}?city={city}&country=Iran&method=7"
+PRAYER_API = "https://api.aladhan.com/v1/timings/{date}?latitude={lat}&longitude={lon}&method=7&midnightMode=1&timezonestring=Asia%2FTehran"
 WIKI_DAYS = "https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/holidays/{m}/{d}"
 
 # city label -> (english name for the API)
@@ -115,7 +117,7 @@ CITIES: dict[str, str] = {
     "کبودراهنگ": "Kabudarahang",
     "رزن": "Razan",
     "فامنین": "Famenin",
-    "قروه درجزین": "Qorveh",
+    "قروه درجزین": "Qorveh-ye Dargazin",
     "بروجرد": "Borujerd",
     "دورود": "Dorud",
     "الیگودرز": "Aligudarz",
@@ -276,7 +278,7 @@ CITIES: dict[str, str] = {
     "خاتم": "Khatam",
     "تفت": "Taft",
     "گلپایگان": "Golpayegan",
-    "خوانسار": "Khomeyni Shahr",
+    "خوانسار": "Khansar",
     "فریدن": "Fereydan",
     "چادگان": "Chadegan",
     "فریدون‌شهر": "Fereydunshahr",
@@ -323,7 +325,7 @@ class Snapshot:
     sources: list[str] = field(default_factory=list)
     city: str = "تهران"
     fetched_at: float = 0.0
-    cache_ver: int = 2
+    cache_ver: int = 3
 
     # -- helpers ------------------------------------------------------------
     @property
@@ -359,7 +361,9 @@ class Snapshot:
             except ValueError:
                 continue
         first = self.prayers.get("fajr", "")
-        return ("صبح", first) if first else ("", "")
+        if first:
+            return "صبح", _next_fajr(self.jy, self.jm, self.jd, self.city) or first
+        return "", ""
 
     def same_day(self, other: "Snapshot | None") -> bool:
         return bool(other) and (self.jy, self.jm, self.jd) == (other.jy, other.jm, other.jd)
@@ -481,9 +485,7 @@ def fetch_holiday_api(jy: int, jm: int, jd: int) -> Snapshot | None:
 # --------------------------------------------------------------------------- #
 #  Source 3: prayer times (aladhan.com)
 # --------------------------------------------------------------------------- #
-# Offline prayer times: the exact same USNO solar algorithm used by praytimes.org
-# and the "Tehran" method (Institute of Geophysics, University of Tehran).
-# With the bundled city coordinates it reproduces the online values to the minute.
+# Online and offline calculations share the same coordinates and Tehran method.
 _CITY_COORDS: dict | None = None
 
 
@@ -502,9 +504,7 @@ def city_coords() -> dict:
 
 def compute_prayers(jy: int, jm: int, jd: int, city: str) -> tuple[dict[str, str], str | None]:
     """Calculate the displayed prayer times locally; no internet needed."""
-    coords = city_coords().get(CITIES.get(city, "Tehran"))
-    if not coords:
-        coords = city_coords().get("Tehran")
+    coords = city_coords().get(CITIES.get(city))
     if not coords:
         return {}, None
     lat, lon = float(coords[0]), float(coords[1])
@@ -517,77 +517,81 @@ def compute_prayers(jy: int, jm: int, jd: int, city: str) -> tuple[dict[str, str
     a = gy // 100
     b = 2 - a + a // 4
     jday = int(365.25 * (gy + 4716)) + int(30.6001 * (gm + 1)) + gd + b - 1524.5
-    n = jday - 2451545.0
+    # Evaluate solar position at each event's UTC time, including tomorrow's
+    # dawn. Using a single declination at 00:00 UTC biases evening times.
 
-    g = deg((357.529 + 0.98560028 * n) % 360)
-    mean_long = (280.459 + 0.98564736 * n) % 360
-    sun_long = deg(mean_long + 1.915 * _math.sin(g) + 0.020 * _math.sin(2 * g))
-    obliquity = deg(23.439 - 0.00000036 * n)
-    right_asc = (
-        _math.degrees(_math.atan2(
-            _math.cos(obliquity) * _math.sin(sun_long), _math.cos(sun_long)
-        )) / 15.0
-    ) % 24
-    declination = _math.asin(_math.sin(obliquity) * _math.sin(sun_long))
-    eq_time = ((mean_long / 15.0 - right_asc + 12) % 24) - 12
-    dhuhr = 12.0 + 3.5 - lon / 15.0 - eq_time  # Iran Standard Time, UTC+3:30
-
-    def horizon_hour_angle() -> float:
-        x = (math_cos_90_833() / (_math.cos(deg(lat)) * _math.cos(declination))
-             - _math.tan(deg(lat)) * _math.tan(declination))
-        return _math.degrees(_math.acos(max(-1.0, min(1.0, x)))) / 15.0
-
-    def angle_hour_angle(angle: float) -> float:
-        x = (-_math.sin(deg(angle)) / (_math.cos(deg(lat)) * _math.cos(declination))
-             - _math.tan(deg(lat)) * _math.tan(declination))
-        return _math.degrees(_math.acos(max(-1.0, min(1.0, x)))) / 15.0
-
-    h = horizon_hour_angle()
+    def event(guess: float, angle: float = 0, direction: int = 0, day_offset: int = 0) -> float:
+        for _ in range(3):
+            n = jday - 2451545.0 + day_offset + (guess - 3.5) / 24
+            g = deg((357.529 + 0.98560028 * n) % 360)
+            mean_long = (280.459 + 0.98564736 * n) % 360
+            sun_long = deg(mean_long + 1.915 * _math.sin(g) + 0.020 * _math.sin(2 * g))
+            obliquity = deg(23.439 - 0.00000036 * n)
+            right_asc = (
+                _math.degrees(_math.atan2(
+                    _math.cos(obliquity) * _math.sin(sun_long), _math.cos(sun_long)
+                )) / 15.0
+            ) % 24
+            declination = _math.asin(_math.sin(obliquity) * _math.sin(sun_long))
+            eq_time = ((mean_long / 15.0 - right_asc + 12) % 24) - 12
+            noon = 12.0 + 3.5 - lon / 15.0 - eq_time
+            x = (-_math.sin(deg(angle)) / (_math.cos(deg(lat)) * _math.cos(declination))
+                 - _math.tan(deg(lat)) * _math.tan(declination))
+            guess = noon + direction * _math.degrees(_math.acos(max(-1.0, min(1.0, x)))) / 15.0
+        return guess
 
     def fmt(hours: float) -> str:
-        minutes = round(hours * 60) % 1440
+        minutes = int(hours * 60 + 0.5) % 1440
         return f"{minutes // 60:02d}:{minutes % 60:02d}"
 
-    return {
-        "fajr": fmt(dhuhr - angle_hour_angle(17.7)),
-        "sunrise": fmt(dhuhr - h),
-        "dhuhr": fmt(dhuhr),
-        "sunset": fmt(dhuhr + h),
-        "maghrib": fmt(dhuhr + angle_hour_angle(4.5)),
-        "midnight": fmt(dhuhr + 12),
-    }, "local"
+    sunset = event(18, 0.833, 1)
+    times = {
+        "fajr": fmt(event(5, 17.7, -1)),
+        "sunrise": fmt(event(6, 0.833, -1)),
+        "dhuhr": fmt(event(12)),
+        "sunset": fmt(sunset),
+        "maghrib": fmt(event(19, 4.5, 1)),
+    }
+    # Tehran midnight is halfway from sunset to the following dawn.
+    times["midnight"] = fmt((sunset + 24 + event(5, 17.7, -1, day_offset=1)) / 2)
+    return times, "local"
 
 
-def math_cos_90_833() -> float:
-    return _math.cos(_math.radians(90.833))
+@lru_cache(maxsize=32)
+def _next_fajr(jy, jm, jd, city):
+    tomorrow = _dt.date(*jalali.jalali_to_gregorian(jy, jm, jd)) + _dt.timedelta(days=1)
+    times, _ = compute_prayers(*jalali.today_jalali(tomorrow), city)
+    return times.get("fajr")
 
 
 def fetch_prayers(jy: int, jm: int, jd: int, city: str) -> tuple[dict[str, str], str | None]:
+    local, source = compute_prayers(jy, jm, jd, city)
+    if not local:
+        return {}, None
+    lat, lon = city_coords()[CITIES[city]]
     gy, gm, gd = jalali.jalali_to_gregorian(jy, jm, jd)
-    city_en = CITIES.get(city, "Tehran")
-    url = PRAYER_API.format(d=f"{gd:02d}", m=f"{gm:02d}", y=gy,
-                            city=urllib.parse.quote(city_en))
+    date = f"{gd:02d}-{gm:02d}-{gy}"
+    url = PRAYER_API.format(date=date, lat=lat, lon=lon)
     try:
-        data = json.loads(_http_get(url, timeout=5.0))
-        timings = data["data"]["timings"]
-    except Exception:
-        return compute_prayers(jy, jm, jd, city)
-
-    keys = {
-        "fajr": "Fajr",
-        "sunrise": "Sunrise",
-        "dhuhr": "Dhuhr",
-        "sunset": "Sunset",
-        "maghrib": "Maghrib",
-        "midnight": "Midnight",
-    }
-    out: dict[str, str] = {}
-    for short, full in keys.items():
-        value = str(timings.get(full, "")).split(" ")[0]
-        if re.fullmatch(r"\d{1,2}:\d{2}", value):
-            h, mnt = value.split(":")
-            out[short] = f"{int(h):02d}:{mnt}"
-    return out, ("aladhan" if out else None)
+        data = json.loads(_http_get(url, timeout=5.0))["data"]
+        meta = data["meta"]
+        if (data["date"]["gregorian"]["date"] != date or meta["timezone"] != "Asia/Tehran"
+                or meta["method"]["id"] != 7 or meta["midnightMode"] != "JAFARI"
+                or abs(float(meta["latitude"]) - lat) > 0.01
+                or abs(float(meta["longitude"]) - lon) > 0.01):
+            return local, source
+        times = {}
+        for key in local:
+            value = data["timings"][key.capitalize()].split()[0]
+            if not re.fullmatch(r"(?:[01]?\d|2[0-3]):[0-5]\d", value):
+                return local, source
+            times[key] = value.zfill(5)
+        # Use tomorrow's actual dawn consistently, even when the API
+        # estimates midnight from today's dawn.
+        times["midnight"] = local["midnight"]
+        return times, "aladhan"
+    except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, http.client.HTTPException):
+        return local, source
 
 
 # --------------------------------------------------------------------------- #
@@ -916,8 +920,8 @@ def month_holidays(jy: int, jm: int) -> set:
 def load_cache() -> Snapshot | None:
     try:
         raw = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
-        if int(raw.get("cache_ver", 1) or 1) < 2:
-            # Drop stale pre-v2 cache that could contain disabled overflow days from adjacent months
+        # Earlier caches can contain times geocoded to another city.
+        if int(raw.get("cache_ver", 1) or 1) < 3:
             return None
         return Snapshot.from_json(raw)
     except Exception:
@@ -942,7 +946,7 @@ def save_prayer_backup(prayers: dict, city: str, jy: int, jm: int, jd: int) -> N
         APP_DIR.mkdir(parents=True, exist_ok=True)
         tmp = PRAYER_BACKUP_FILE.with_suffix(".tmp")
         tmp.write_text(json.dumps({
-            "city": city, "jy": jy, "jm": jm, "jd": jd,
+            "version": 3, "city": city, "jy": jy, "jm": jm, "jd": jd,
             "prayers": prayers, "fetched_at": time.time(),
         }, ensure_ascii=False), encoding="utf-8")
         tmp.replace(PRAYER_BACKUP_FILE)
@@ -951,12 +955,12 @@ def save_prayer_backup(prayers: dict, city: str, jy: int, jm: int, jd: int) -> N
 
 
 def load_prayer_backup(city: str, jy: int, jm: int, jd: int, max_age_days: int = 2):
-    """Return usable cached prayer times for this city (same day preferred)."""
+    """Return usable cached prayer times for this city and date only."""
     try:
         raw = json.loads(PRAYER_BACKUP_FILE.read_text(encoding="utf-8"))
     except Exception:
         return None
-    if raw.get("city") != city or not raw.get("prayers"):
+    if raw.get("version") != 3 or raw.get("city") != city or not raw.get("prayers"):
         return None
     age = time.time() - float(raw.get("fetched_at") or 0)
     if age < 0 or age > max_age_days * 86400:
@@ -965,7 +969,7 @@ def load_prayer_backup(city: str, jy: int, jm: int, jd: int, max_age_days: int =
         cached_day = (int(raw["jy"]), int(raw["jm"]), int(raw["jd"]))
     except Exception:
         return None
-    if cached_day != (jy, jm, jd) and age > 86400:
+    if cached_day != (jy, jm, jd):
         return None
     return raw
 

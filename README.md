@@ -5,10 +5,10 @@
 **تقویم هجری شمسی، قمری و میلادی · یادآورها و اوقات شرعی · ساعت جهانی · آب‌وهوا و بازار زنده · استودیوی طراحی ویجت شفاف دسکتاپ**
 
 [![Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11%20(64--bit)-2563EB?style=for-the-badge)](https://github.com/grandmeysam69/persian-calendar-widget/releases)
-[![Version](https://img.shields.io/badge/Version-v1.0-10B981?style=for-the-badge)](https://github.com/grandmeysam69/persian-calendar-widget/releases)
+[![Version](https://img.shields.io/badge/Version-v1.1-10B981?style=for-the-badge)](https://github.com/grandmeysam69/persian-calendar-widget/releases)
 [![Python](https://img.shields.io/badge/Python-3.12%20%2B%20PySide6-0EA5E9?style=for-the-badge)](https://www.python.org/)
 
-### [دانلود فایل نصاب ویندوز (PersianCalendar-Setup-v1.0-win64.exe)](https://github.com/grandmeysam69/persian-calendar-widget/releases/latest)  |  [وب‌سایت معرفی پروژه (GitHub Pages)](https://grandmeysam69.github.io/persian-calendar-widget/)
+### [دانلود نصاب ویندوز ۱.۱](https://github.com/grandmeysam69/persian-calendar-widget/releases/download/v1.1/PersianCalendar-Setup-v1.1-win64.exe)  |  [نسخهٔ قابل‌حمل](https://github.com/grandmeysam69/persian-calendar-widget/releases/download/v1.1/PersianCalendar-Portable-v1.1-win64.zip)  |  [وب‌سایت معرفی پروژه (GitHub Pages)](https://grandmeysam69.github.io/persian-calendar-widget/)
 
 <p align="center">
   <img src="docs/commercial/promo_hero.png" alt="نمای کلی تقویم فارسی و استودیوی ویجت دسکتاپ" width="880">
@@ -66,7 +66,7 @@
 
 ## دانلود و نصب سریع (کاربران ویندوز)
 
-1. به بخش **[Releases](https://github.com/grandmeysam69/persian-calendar-widget/releases/latest)** بروید و فایل **`PersianCalendar-Setup-v1.0-win64.exe`** را دانلود و اجرا کنید.
+1. به بخش **[Releases](https://github.com/grandmeysam69/persian-calendar-widget/releases/latest)** بروید و فایل **`PersianCalendar-Setup-v1.1-win64.exe`** را دانلود و اجرا کنید.
 2. برنامه بدون نیاز به نصب پایتون روی ویندوز ۱۰ و ۱۱ (۶۴ بیتی) نصب می‌شود و آیکن آن در **System Tray** کنار ساعت قرار می‌گیرد.
 
 ---
@@ -91,8 +91,9 @@ python main.py --settings
 ```bat
 pyinstaller --noconfirm --clean PersianCalendar.spec
 makensis installer.nsi
+powershell -Command "Compress-Archive -LiteralPath dist/PersianCalendar -DestinationPath dist/PersianCalendar-Portable-v1.1-win64.zip -Force"
 ```
-فایل نصاب در مسیر `dist\PersianCalendar-Setup-v1.0-win64.exe` ساخته می‌شود.
+فایل نصاب در مسیر `dist\PersianCalendar-Setup-v1.1-win64.exe` ساخته می‌شود.
 
 ### اجرای تست‌ها
 ```bat
@@ -100,6 +101,13 @@ python -m unittest discover -s tests -v
 ```
 
 ---
+
+## تغییرات نسخهٔ ۱.۱ ویندوز
+
+- ویجت‌های مناسبت رسمی و غیررسمی به‌صورت پیش‌فرض همهٔ موارد روز را با متن چندخطی نمایش می‌دهند. از بخش «نمایش» می‌توانید «اولین مورد» را انتخاب کنید.
+- آیتم‌های آواره روی بوم و در فهرست لایه‌ها شماره دارند. برای ساخت ویجت مستقل، آواره را انتخاب کنید و دکمهٔ تبدیل در پنل ویژگی‌ها یا اولین گزینهٔ منوی راست‌کلیک را بزنید.
+- زمان‌ها به افق شهر انتخاب‌شده و با [روش تهران](https://praytimes.org/docs/methods) حساب می‌شوند. مختصات آنلاین و آفلاین یکسان است و نیمه‌شب شرعی از غروب تا اذان صبح روز بعد محاسبه می‌شود.
+- اصلاح مختصات شهرها با استفاده از [GeoNames](https://www.geonames.org/export/) تحت [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) انجام شده است. جزئیات در [یادداشت مختصات](assets/city_coords.txt) آمده است.
 
 ## ساختار پروژه
 

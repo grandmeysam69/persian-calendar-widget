@@ -52,11 +52,6 @@ RELIGIOUS = (
 )
 
 
-INTL_HINTS = (
-    "روز جهانی", "روز بین‌المللی", "هفتهٔ جهانی", "world ", "international ",
-    "سازمان ملل", "یونسکو", "سازمان جهانی",
-)
-
 IRAN_HINTS = (
     "ایران", "ایرانی", "تهران", "بزرگداشت", "جشن", "سوگ", "انقلاب", "دفاع مقدس",
     "مجلس", "قاجار", "صفوی", "هخامنشی", "ساسانی", "شاعر", "ادبیات فارسی",
@@ -75,7 +70,7 @@ def classify(text: str, international: set[str]) -> str:
     if any(word in stripped for word in RELIGIOUS):
         return "religious"
     lowered = stripped.lower()
-    if any(hint in lowered for hint in INTL_HINTS):
+    if any(hint in lowered for hint in worlddays.INTL_HINTS):
         return "intl"
     if any(word in stripped for word in IRAN_HINTS):
         return "national"

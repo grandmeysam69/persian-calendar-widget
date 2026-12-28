@@ -173,6 +173,8 @@ class DesignerCanvas(QWidget):
 
     def _item_box(self, item: Item) -> QRectF:
         rect, _ = layout_mod.item_rect(item, self.snap, self.family)
+        if item.kind not in layout_mod.ICON_SIZED_KINDS | layout_mod.RICH_KINDS:
+            rect = layout_mod.fitted_text_rect(item, rect, self.layout)
         return self._to_canvas(rect)
 
     def _canvas_handles(self, frame: QRectF) -> dict[str, QRectF]:
@@ -460,23 +462,16 @@ class DesignerCanvas(QWidget):
         if self.snap is not None:
             default = theme.qc(pal.text)
             for item in self.layout.items:
+                if not item.visible:
+                    continue
                 text = layout_mod.item_text(item, self.snap)
                 if not text:
                     continue
-                font = layout_mod.item_font(item, self.family)
-                font.setPixelSize(max(6, int(round(item.size * self._scale))))
-                fm = QFontMetricsF(font)
-                p.setFont(font)
-                p.setPen(theme.qc(item.color) if item.color else default)
                 p.save()
-                centre = self._item_box(item).center()
-                p.translate(centre)
-                p.rotate(item.angle)
-                p.drawText(
-                    QPointF(-fm.horizontalAdvance(text) / 2,
-                            -fm.height() / 2 + fm.ascent()),
-                    text,
-                )
+                p.translate(frame.topLeft())
+                p.scale(self._scale, self._scale)
+                color = theme.qc(item.color) if item.color else default
+                layout_mod.draw_text_item(p, item, text, self.family, self.layout, color)
                 p.restore()
 
         if self.selected is not None and self.snap is not None:

@@ -1074,6 +1074,7 @@ class PartHoverPreview(QFrame):
         sf.setPixelSize(11)
         sf.setWeight(QFont.Weight.Bold)
         self._sample.setFont(sf)
+        self._sample.setWordWrap(True)
         self._sample.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         sbl.addWidget(self._sample, 1)
         lay.addWidget(self._sample_box)
@@ -1151,7 +1152,7 @@ class PartHoverPreview(QFrame):
                 return f"مس جهانی {market_weather.fmt_usd(cu.usd)}"
             return "مس جهانی · بیت‌کوین · طلا"
         if kind == "prayer_item":
-            return "اذان ظهر ۱۲:۰۴"
+            return layout_mod.texts_for(self.app.snap)["prayer_item"]
         if kind == "world_clock_card":
             return "ساعت آنالوگ شهر"
         if kind == "world_dial":
@@ -1170,9 +1171,9 @@ class PartHoverPreview(QFrame):
         if kind == "reminder_card":
             return "یادآور زنده"
         fallbacks = {
-            "sunrise": "۰۶:۵۸",
-            "sunset": "۱۶:۵۱",
-            "nextprayer": "ظهر ۱۱:۵۴",
+            "sunrise": "طلوع —",
+            "sunset": "غروب —",
+            "nextprayer": "اذان —",
             "event": "مناسبت رسمی روز",
             "intl": "روز جهانی",
             "world_clock": "تهران / لندن",
@@ -2767,7 +2768,7 @@ class _AboutDetailsDialog(QDialog):
 
         hdr = QHBoxLayout()
         hdr.setSpacing(8)
-        ver_pill = QLabel("نسخهٔ ۱.۰")
+        ver_pill = QLabel("نسخهٔ ۱.۱")
         ver_pill.setAlignment(Qt.AlignmentFlag.AlignCenter)
         ver_pill.setFixedHeight(22)
         ver_pill.setStyleSheet(
@@ -3491,8 +3492,8 @@ class SettingsWindow(QWidget):
             loose = QTreeWidgetItem([f"آیتم‌های آواره ({jalali.fa_num(len(self.board.loose))})"])
             loose.setData(0, Qt.ItemDataRole.UserRole, ("root", -2))
             self.layer_tree.addTopLevelItem(loose)
-            for item in self.board.loose:
-                label = layout_mod.KIND_LABEL.get(item.kind, item.kind)
+            for index, item in enumerate(self.board.loose):
+                label = f"{self.board.loose_label(index)} · {layout_mod.KIND_LABEL.get(item.kind, item.kind)}"
                 suffix = " · قفل" if getattr(item, "locked", False) else ""
                 child = QTreeWidgetItem([f"{label}  ({jalali.fa_num(int(round(item.size)))}px){suffix}"])
                 child.setIcon(0, item_icon(item))
@@ -4049,11 +4050,7 @@ class SettingsWindow(QWidget):
                               if self.board_hint.text() == shown else None)
 
     def _wrap_loose_item(self) -> None:
-        if not hasattr(self, "board") or not self.board.loose:
-            return
-        target = self.board.selected if self.board.selected in self.board.loose else self.board.loose[0]
-        self.board.convert_loose_to_widget(target)
-        self._update_inspector_visibility()
+        self.board.convert_loose_to_widget()
 
     def _update_inspector_visibility(self) -> None:
         if not hasattr(self, "board"):
@@ -4064,14 +4061,12 @@ class SettingsWindow(QWidget):
             self.card_item_props.setVisible(has_item)
         if hasattr(self, "card_widget_props"):
             self.card_widget_props.setVisible(has_widget and not has_item)
-        if hasattr(self, "card_loose"):
-            loose_count = len(self.board.loose)
-            self.card_loose.setVisible(loose_count > 0)
-            if loose_count:
-                self.lb_loose_count.setText(
-                    f"{jalali.fa_num(loose_count)} آیتم جدا از ویجت روی بوم است. "
-                    "برای هرکدام میتوانید یک ویجت هماندازه بسازید."
-                )
+        if hasattr(self, "btn_loose_wrap"):
+            selected = self.board.selected
+            is_loose = selected in self.board.loose
+            self.btn_loose_wrap.setVisible(is_loose)
+            if is_loose:
+                self.btn_loose_wrap.setText(self.board.wrap_label(selected))
         if hasattr(self, "card_empty_sel"):
             self.card_empty_sel.setVisible((not has_item) and (not has_widget))
         if hasattr(self, "btn_remove"):
@@ -4856,6 +4851,14 @@ class SettingsWindow(QWidget):
         self.card_empty_sel.hide()
         sv.addWidget(self.card_empty_sel)
 
+        self.btn_loose_wrap = QPushButton("تبدیل به ویجت")
+        self.btn_loose_wrap.setObjectName("Primary")
+        self.btn_loose_wrap.setFixedHeight(34)
+        self.btn_loose_wrap.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_loose_wrap.clicked.connect(self._wrap_loose_item)
+        self.btn_loose_wrap.hide()
+        sv.addWidget(self.btn_loose_wrap)
+
         # 2. Item Inspector (contextual — shown only when an item is selected)
         self.card_item_props, lay = card("تنظیمات آیتم")
         head_row = QHBoxLayout()
@@ -4961,21 +4964,6 @@ class SettingsWindow(QWidget):
         lay.addLayout(al_row)
         self.card_item_props.hide()
         sv.addWidget(self.card_item_props)
-
-        # Detached items get their own container in the inspector.
-        self.card_loose, loose_lay = card("آیتمهای آواره")
-        self.lb_loose_count = QLabel("")
-        self.lb_loose_count.setObjectName("Hint")
-        self.lb_loose_count.setWordWrap(True)
-        loose_lay.addWidget(self.lb_loose_count)
-        self.btn_loose_wrap = QPushButton("تبدیل به ویجت هماندازه")
-        self.btn_loose_wrap.setObjectName("Ghost")
-        self.btn_loose_wrap.setFixedHeight(26)
-        self.btn_loose_wrap.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_loose_wrap.clicked.connect(self._wrap_loose_item)
-        loose_lay.addWidget(self.btn_loose_wrap)
-        self.card_loose.hide()
-        sv.addWidget(self.card_loose)
 
         # 3. Widget Geometry, Style & Screen Position (aligned two-column rhythm)
         self.card_widget_props, lay = card("ابعاد، پس‌زمینه و موقعیت")
@@ -5820,7 +5808,7 @@ class SettingsWindow(QWidget):
         name_lbl.setFont(nf)
         h_top.addWidget(name_lbl)
 
-        self._about_ver_badge = QPushButton("نسخهٔ ۱.۰")
+        self._about_ver_badge = QPushButton("نسخهٔ ۱.۱")
         self._about_ver_badge.setFixedHeight(26)
         self._about_ver_badge.setCursor(Qt.CursorShape.PointingHandCursor)
         self._about_ver_badge.setToolTip("کلیک کنید: نمایش منابع داده، استانداردها و میانبرهای استودیو")
@@ -6416,6 +6404,8 @@ class SettingsWindow(QWidget):
 
     def on_prayers_updated(self) -> None:
         self._sync_details()
+        self.board.set_snapshot(self.app.snap)
+        self.canvas.set_snapshot(self.app.snap)
         if getattr(self, "_city_wait", None):
             self._city_wait["prayers"] = False
             self._maybe_finish_city()

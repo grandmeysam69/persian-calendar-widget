@@ -585,30 +585,7 @@ class DateWidget(QWidget):
             p.drawRect(QRectF(0.0, band, float(self.width()), 2.0))
 
     def _draw_item(self, p: QPainter, item, text: str, dx: float, dy: float, color, grad_colors: tuple[str, ...] = ()) -> None:
-        font = layout_mod.item_font(item, self.family)
-        fm = QFontMetricsF(font)
-        p.setFont(font)
-        if grad_colors and len(grad_colors) >= 2:
-            rect, ascent = layout_mod.item_rect(item, self.snap, self.family)
-            if item.angle:
-                r_box = QRectF(-rect.width() / 2.0, -rect.height() / 2.0, rect.width(), rect.height())
-            else:
-                r_box = QRectF(item.x + dx, item.y + dy, rect.width(), rect.height())
-            lg = QLinearGradient(r_box.topLeft(), r_box.bottomRight())
-            for gi, gc in enumerate(grad_colors):
-                lg.setColorAt(gi / max(1, len(grad_colors) - 1), QColor(gc))
-            p.setPen(QPen(lg, 0))
-        else:
-            p.setPen(color)
-        if item.angle:
-            rect, ascent = layout_mod.item_rect(item, self.snap, self.family)
-            p.save()
-            p.translate(rect.center() + QPointF(dx, dy))
-            p.rotate(item.angle)
-            p.drawText(QPointF(-rect.width() / 2, -rect.height() / 2 + ascent), text)
-            p.restore()
-        else:
-            p.drawText(QPointF(item.x + dx, item.y + fm.ascent() + dy), text)
+        layout_mod.draw_text_item(p, item, text, self.family, self.layout, color, grad_colors, dx, dy)
 
     def _accent_rect(self) -> QRectF:
         base = max((i.size for i in self.layout.items), default=32.0)
@@ -672,7 +649,7 @@ class DateWidget(QWidget):
         col.setAlpha(max(0, min(255, int(theme.shadow_alpha * 0.50))))
         p.setPen(col)
         for item in self.layout.items:
-            if not getattr(item, "visible", True) or item.kind in layout_mod.RICH_KINDS:
+            if not getattr(item, "visible", True) or item.kind in layout_mod.RICH_KINDS or item.kind in layout_mod.ICON_SIZED_KINDS:
                 continue
             text = layout_mod.item_text(item, self.snap)
             if not text:
@@ -688,7 +665,7 @@ class DateWidget(QWidget):
             col.setAlpha(max(0, min(255, alpha)))
             p.setPen(col)
             for item in self.layout.items:
-                if not getattr(item, "visible", True) or item.kind in layout_mod.RICH_KINDS:
+                if not getattr(item, "visible", True) or item.kind in layout_mod.RICH_KINDS or item.kind in layout_mod.ICON_SIZED_KINDS:
                     continue
                 text = layout_mod.item_text(item, self.snap)
                 if not text:
